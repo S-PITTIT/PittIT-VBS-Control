@@ -2,6 +2,8 @@
 
 # PittIT VBS Control
 
+[![Release](https://img.shields.io/github/v/release/S-PITTIT/PittIT-VBS-Control?label=Download&color=b8955a)](https://github.com/S-PITTIT/PittIT-VBS-Control/releases/latest)
+
 Prüft und schaltet die virtualisierungsbasierte Sicherheit (VBS), die Speicherintegrität (HVCI), Credential Guard
 und den Hyper-V-Hypervisor unter Windows 11 ab – damit VMware Workstation wieder natives **Intel VT-x/EPT**
 bzw. AMD-V nutzen kann (z. B. für Proxmox, ESXi oder Hyper-V in einer VM).
