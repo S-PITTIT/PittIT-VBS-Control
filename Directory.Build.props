@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <!-- Zentrale Versionsnummer: wird von build.ps1 und dem GitHub-Workflow ausgelesen -->
+    <Version>0.1.0</Version>
+    <Company>PittIT</Company>
+    <Product>PittIT VBS Control</Product>
+    <Authors>Stephan Pitt</Authors>
+    <Copyright>Copyright © 2026 Stephan Pitt · PittIT</Copyright>
+    <NeutralLanguage>de-DE</NeutralLanguage>
+  </PropertyGroup>
+</Project>

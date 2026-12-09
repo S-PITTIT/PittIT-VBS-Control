@@ -1,0 +1,56 @@
+<Application x:Class="PittIT.VbsControl.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:PittIT.VbsControl.Converters"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <!-- PittIT-Farbschema: Schwarz / Creme -->
+        <SolidColorBrush x:Key="PittDark" Color="#1C1B19" />
+        <SolidColorBrush x:Key="PittCream" Color="#F3EAD7" />
+        <SolidColorBrush x:Key="PittAccent" Color="#B8955A" />
+        <SolidColorBrush x:Key="PittLight" Color="#FAF7F0" />
+        <SolidColorBrush x:Key="PittMuted" Color="#6B6658" />
+
+        <c:HealthToBrushConverter x:Key="HealthBrush" />
+        <c:HealthToBrushConverter x:Key="HealthBg" Background="True" />
+        <c:InverseBoolConverter x:Key="Not" />
+        <c:NullToVisibilityConverter x:Key="NullToVis" />
+        <c:AllTrueConverter x:Key="AllTrue" />
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Background" Value="{StaticResource PittCream}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PittAccent}" />
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource PittDark}" />
+            <Setter Property="Foreground" Value="{StaticResource PittCream}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3A372F" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="12,5" />
+        </Style>
+    </Application.Resources>
+</Application>

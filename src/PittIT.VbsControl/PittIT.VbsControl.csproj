@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VbsControl</AssemblyName>
+    <RootNamespace>PittIT.VbsControl</RootNamespace>
+    <ApplicationIcon>Assets\VbsControl.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Erlaubt Kompilieren (ohne Ausführen) auf Nicht-Windows-Systemen -->
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\VbsControl.ico" />
+    <!-- PittIT-Logo: wird von build.ps1 aus ..\PittIT-Branding übernommen, falls es hier fehlt -->
+    <Resource Include="Assets\pittit-logo.png" Condition="Exists('Assets\pittit-logo.png')" />
+  </ItemGroup>
+
+</Project>
