@@ -2,6 +2,12 @@
 
 Alle nennenswerten Änderungen an PittIT VBS Control.
 
+## [0.2.0] – 2026-12-09
+
+### Geändert
+- README: Badge mit der aktuellen Release-Version
+- Test der Release-Pipeline nach Veröffentlichung des Repos (Ruleset, Pflicht-Check „build“, automatisches Release)
+
 ## [0.1.0] – 2026-12-09
 
 ### Neu
