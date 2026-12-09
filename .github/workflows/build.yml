@@ -1,0 +1,97 @@
+name: Build MSI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version lesen
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$p = Get-Content Directory.Build.props
+          $v = $p.Project.PropertyGroup.Version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      - name: WiX 5.0.2 installieren
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+
+      - name: Veröffentlichen (self-contained, Single-File)
+        shell: pwsh
+        run: |
+          dotnet publish src/PittIT.VbsControl/PittIT.VbsControl.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none -o publish
+
+      - name: MSI bauen
+        shell: pwsh
+        working-directory: installer
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          New-Item -ItemType Directory ../out -Force | Out-Null
+          wix build Package.wxs -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
+            -culture de-DE -d Version=$v -d PublishDir="$env:GITHUB_WORKSPACE/publish" `
+            -o "../out/PittIT-VBS-Control-$v-x64.msi"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem ../out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PittIT-VBS-Control-${{ steps.ver.outputs.version }}-msi
+          path: out/*.msi
+          if-no-files-found: error
+
+      # Release automatisch, wenn auf main eine neue Version mit Changelog-Abschnitt landet
+      - name: Release-Bedingungen prüfen
+        id: rel
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          gh api "repos/${{ github.repository }}/git/refs/tags/v$v" *> $null
+          $tagExists = ($LASTEXITCODE -eq 0)
+          $global:LASTEXITCODE = 0
+          $section = ''
+          $lines = Get-Content CHANGELOG.md
+          $in = $false
+          foreach ($l in $lines) {
+            if ($l -match '^## \[(.+?)\]') { $in = ($Matches[1] -eq $v); continue }
+            if ($in) { $section += "$l`n" }
+          }
+          $create = (-not $tagExists) -and ($section.Trim().Length -gt 0)
+          "create=$($create.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Set-Content -Path release-notes.md -Value $section.Trim() -Encoding utf8
+          Write-Host "Tag vorhanden: $tagExists – Changelog-Abschnitt: $($section.Trim().Length -gt 0) – Release: $create"
+
+      - name: Release anlegen
+        if: steps.rel.outputs.create == 'true'
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: PittIT VBS Control ${{ steps.ver.outputs.version }}
+          body_path: release-notes.md
+          files: out/*.msi

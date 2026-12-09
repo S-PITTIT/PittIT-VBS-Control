@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PittIT VBS Control – MSI (WiX 5.0.2)
+  Build: siehe build.ps1 bzw. .github/workflows/build.yml
+  Variablen: -d Version=x.y.z  -d PublishDir=<Pfad zu VbsControl.exe>
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="PittIT VBS Control"
+           Manufacturer="PittIT – Stephan Pitt"
+           Version="$(var.Version)"
+           UpgradeCode="25F232EA-5C53-4FF5-8927-9C64317A21DF"
+           Scope="perMachine"
+           Compressed="yes"
+           Language="1031"
+           Codepage="1252">
+
+    <SummaryInformation Description="PittIT VBS Control – VBS und Hyper-V prüfen und abschalten" Manufacturer="PittIT – Stephan Pitt" />
+
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von [ProductName] ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="..\src\PittIT.VbsControl\Assets\VbsControl.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPCONTACT" Value="Stephan Pitt – StephanPitt@pittit.de" />
+    <Property Id="ARPHELPLINK" Value="mailto:StephanPitt@pittit.de" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/S-PITTIT/PittIT-VBS-Control" />
+    <Property Id="ARPCOMMENTS" Value="VBS, Speicherintegrität und Hyper-V-Hypervisor prüfen und abschalten (VT-x/EPT für VMware Workstation)." />
+
+    <Launch Condition="VersionNT64" Message="[ProductName] benötigt ein 64-Bit-Windows." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="PittITFolder" Name="PittIT">
+        <Directory Id="INSTALLFOLDER" Name="VBS Control" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="PittITMenuFolder" Name="PittIT" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExe" Bitness="always64">
+        <File Id="VbsControlExe" Source="$(var.PublishDir)\VbsControl.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="LicenseFile" Bitness="always64">
+        <File Id="LicenseTxt" Source="..\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="ShortcutComponents" Directory="PittITMenuFolder">
+      <Component Id="StartMenuShortcut" Bitness="always64">
+        <Shortcut Id="AppShortcut" Name="PittIT VBS Control"
+                  Description="VBS und Hyper-V prüfen und abschalten"
+                  Target="[INSTALLFOLDER]VbsControl.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RemoveFolder Id="RemovePittITMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="Software\PittIT\VbsControl" Name="StartMenuShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="PittIT VBS Control" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+      <ComponentGroupRef Id="ShortcutComponents" />
+    </Feature>
+
+    <!-- Wächter-Aufgabe bei Deinstallation entfernen (nicht bei Upgrade) -->
+    <SetProperty Id="RemoveWatchTask"
+                 Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;PittIT\VbsControl-Waechter&quot; /F"
+                 Before="RemoveWatchTask" Sequence="execute" />
+    <CustomAction Id="RemoveWatchTask" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Return="ignore" Impersonate="no" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveWatchTask" Before="RemoveFiles"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <!-- Oberfläche: Lizenz (MIT) + Fortschritt -->
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <ui:WixUI Id="WixUI_Minimal" />
+
+    <!-- App nach der Installation starten (Checkbox auf der Abschlussseite) -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="PittIT VBS Control jetzt starten" />
+    <Property Id="WixShellExecTarget" Value="[#VbsControlExe]" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>
