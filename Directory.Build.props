@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Zentrale Versionsnummer: wird von build.ps1 und dem GitHub-Workflow ausgelesen -->
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Company>PittIT</Company>
     <Product>PittIT VBS Control</Product>
     <Authors>Stephan Pitt</Authors>

@@ -79,7 +79,7 @@ public static class Bcd
             if (value is null) { Log.Info("bcdedit: hypervisorlaunchtype war nicht gesetzt."); return; }
             throw new InvalidOperationException($"bcdedit {args} fehlgeschlagen: {r.Combined}");
         }
-        Log.Info($"bcdedit {args} → OK");
+        Log.Info($"bcdedit {args} -> OK");
     }
 }
 
@@ -174,6 +174,17 @@ public static class Status
                 s.Registry[spec.Id] = Reg.Read(spec.Path, spec.Name);
             foreach (var (p, n) in extra)
                 s.Registry[$@"HKLM\{p}\{n}"] = Reg.Read(p, n);
+        });
+
+        Try(s, "Secure Kernel / MDM", () =>
+        {
+            var sk = Reg.Read(Defs.SC + @"\KeyGuard\Status", "IsSecureKernelRunning");
+            s.SecureKernelRunning = sk.Exists ? sk.AsNumber == 1 : null;
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var pm = root.OpenSubKey(Defs.PM);
+            if (pm is not null)
+                foreach (var n in pm.GetValueNames().Where(n => !n.EndsWith("_ProviderSet") && !n.EndsWith("_WinningProvider")))
+                    s.MdmValues.Add($"{n} = {pm.GetValue(n)}");
         });
 
         Try(s, "Windows-Features", () =>

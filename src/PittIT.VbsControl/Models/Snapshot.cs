@@ -40,6 +40,10 @@ public sealed class Snapshot
     public bool RebootPendingOwn { get; set; }
     public bool RebootPendingWindows { get; set; }
     public List<string> Errors { get; } = [];
+    /// <summary>DeviceGuard\Scenarios\KeyGuard\Status\IsSecureKernelRunning</summary>
+    public bool? SecureKernelRunning { get; set; }
+    /// <summary>Gesetzte MDM/Intune-Werte unter PolicyManager\current\device\DeviceGuard</summary>
+    public List<string> MdmValues { get; } = [];
 
     public RegRead Reg(RegSpec s) => Registry.TryGetValue(s.Id, out var r) ? r : RegRead.Missing;
     public RegRead Reg(string path, string name) =>
@@ -84,6 +88,8 @@ public sealed class Snapshot
                 return Val(Defs.SC + @"\SecureBiometrics", "Enabled") == 1;
             case Defs.Kss:
                 return Val(Defs.SC + @"\KernelShadowStacks", "Enabled") == 1;
+            case Defs.Hello:
+                return Val(Defs.SC + @"\WindowsHello", "Enabled") == 1;
             default:
                 return false;
         }
@@ -98,6 +104,7 @@ public sealed class Snapshot
         Defs.CredGuard => VbsStatus < 0 ? null : ServicesRunning.Contains(1u),
         Defs.SystemGuard => VbsStatus < 0 ? null : ServicesRunning.Contains(3u),
         Defs.Kss => VbsStatus < 0 ? null : ServicesRunning.Contains(5u) || ServicesRunning.Contains(6u),
+        Defs.Hello => SecureKernelRunning,
         _ => null
     };
 
@@ -114,4 +121,7 @@ public sealed class Snapshot
 
     /// <summary>Für den Wächter: ist VBS/Hypervisor (wieder) an?</summary>
     public bool HasProblem => HypervisorPresent || !VmwareReadyAfterReboot;
+
+    /// <summary>Alle bekannten Schalter sind aus, der Hypervisor läuft aber trotzdem (nach einem Neustart).</summary>
+    public bool HypervisorDespiteConfig => HypervisorPresent && VmwareReadyAfterReboot && !RebootPendingOwn;
 }

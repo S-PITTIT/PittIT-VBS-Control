@@ -184,6 +184,14 @@ public sealed class MainViewModel : ObservableObject
             BannerTitle = "Aktuell frei – aber nach dem nächsten Neustart ist der Hypervisor wieder aktiv";
             BannerText = "VBS oder der Hypervisor-Start wurden (vermutlich durch ein Update) wieder eingeschaltet. „VMware-Modus anwenden“ behebt das.";
         }
+        else if (s.HypervisorDespiteConfig)
+        {
+            BannerHealth = Health.Bad;
+            BannerTitle = "Hypervisor läuft trotz ausgeschalteter Einstellungen";
+            BannerText = s.FeatureEnabled("Microsoft-Hyper-V-All")
+                ? "Alle bekannten Schalter stehen auf aus. Mögliche Ursachen: das installierte Hyper-V-Feature (im Reiter „Schalter“ deaktivieren) oder eine UEFI-Sperre – Details in der Übersicht."
+                : "Alle bekannten Schalter stehen auf aus. Mögliche Ursachen: UEFI-Sperre oder eine neue Windows-Funktion – Details in der Übersicht und unter „Hilfe & Info“.";
+        }
         else if (s.VmwareReadyAfterReboot || s.RebootPendingOwn)
         {
             BannerHealth = Health.Warning;
@@ -241,6 +249,20 @@ public sealed class MainViewModel : ObservableObject
             Checks.Add(new("Gruppenrichtlinie / MDM", "Werte vorhanden", "keine",
                 Health.Warning,
                 "Unter HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeviceGuard sind Werte gesetzt. Domänen-GPOs/Intune überschreiben lokale Änderungen beim nächsten Abgleich."));
+
+        if (s.MdmValues.Count > 0)
+            Checks.Add(new("MDM-/Intune-Richtlinie", string.Join(", ", s.MdmValues), "keine", Health.Warning,
+                "Werte unter PolicyManager\\current\\device\\DeviceGuard werden von MDM/Intune gesetzt und bei jedem Abgleich erneuert – lokal nicht dauerhaft änderbar."));
+
+        if (s.SecureKernelRunning == true)
+            Checks.Add(new("Secure Kernel (KeyGuard)", "läuft", "läuft nicht", Health.Bad,
+                "Der isolierte Secure Kernel ist aktiv – ein sicheres Zeichen, dass VBS den Hypervisor startet."));
+
+        if (s.HypervisorDespiteConfig)
+            Checks.Add(new("Diagnose", "Hypervisor läuft trotz Konfiguration", "–", Health.Bad,
+                "Startet der Hypervisor nach einem Neustart trotz „hypervisorlaunchtype Off“ und ausgeschalteter Schalter, " +
+                "liegt die Einstellung meist in einer UEFI-Variablen (Sperre). Beim Neustart nach dem Abschalten erscheint dann eine Firmware-Abfrage " +
+                "(z. B. „F3“) – diese muss bestätigt werden. Ist das Hyper-V-Feature installiert, dieses ebenfalls deaktivieren."));
 
         if (s.UefiLockSuspected)
             Checks.Add(new("UEFI-Sperre", "Hinweis auf Sperre", "keine", Health.Bad,
@@ -316,10 +338,13 @@ public sealed class MainViewModel : ObservableObject
         var plan = ApplyPlan.VmwareMode(_settings, _snapshot);
         var msg = "VMware-Modus anwenden?\n\n" +
                   "• Hypervisor-Start (BCD) → Off\n" +
-                  "• VBS, Speicherintegrität (HVCI), Credential Guard, System Guard, Hello ESS, Kernel-Stapelschutz → aus\n" +
+                  "• VBS, Speicherintegrität (HVCI), Credential Guard, System Guard, Hello ESS, Kernel-Stapelschutz, Windows-Hello-VBS-Schutz → aus\n" +
+                  (!_settings.VmwareModeDisablesFeatures && _snapshot.FeatureEnabled("Microsoft-Hyper-V-All")
+                      ? "• Hinweis: Das Hyper-V-Feature bleibt installiert. Läuft der Hypervisor danach weiter, im Reiter „Schalter“ die Features mit deaktivieren.\n" : "") +
                   (plan.Features.Count > 0 ? "• Windows-Features deaktivieren: " + string.Join(", ", plan.Features.Keys) + "\n" : "") +
                   (_settings.OverwritePolicies && _snapshot.PolicyPresent ? "• Vorhandene Richtlinienwerte werden überschrieben\n" : "") +
                   "\nVorher wird automatisch eine Sicherung angelegt. Danach ist ein Neustart nötig.\n" +
+                  "Erscheint beim Neustart eine Firmware-Abfrage zum Abschalten von VBS/Credential Guard (z. B. „F3 drücken“), diese bestätigen.\n" +
                   "Hinweis: Hyper-V-VMs, WSL 2, Docker Desktop und die Windows-Sandbox laufen dann nicht mehr.";
         if (MessageBox.Show(msg, "VMware-Modus", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 

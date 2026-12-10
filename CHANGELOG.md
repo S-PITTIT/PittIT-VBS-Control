@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an PittIT VBS Control.
 
+## [0.3.0] – 2026-12-10
+
+### Behoben
+- VBS und Hypervisor liefen auf Windows 11 24H2+ trotz VMware-Modus weiter: Der VBS-Schutz für Windows Hello
+  (`DeviceGuard\Scenarios\WindowsHello`) wird jetzt erkannt und im VMware-Modus abgeschaltet
+- Protokoll wird als UTF-8 mit BOM geschrieben (Umlaute in PowerShell/Editor korrekt)
+
+### Neu
+- Diagnose „Hypervisor läuft trotz ausgeschalteter Einstellungen“ statt dauerhaft „Neustart erforderlich“
+- Anzeige des Secure Kernels (KeyGuard) und von MDM-/Intune-Richtlinien unter `PolicyManager\current\device\DeviceGuard`
+- Hinweis auf Firmware-Bestätigung (z. B. F3) und auf das installierte Hyper-V-Feature
+
 ## [0.2.0] – 2026-12-09
 
 ### Geändert
