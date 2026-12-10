@@ -255,6 +255,9 @@
                                 obwohl VBS, Speicherintegrität und der Hypervisor-Start aus sind. Die Übersicht zeigt dann „VBS läuft“ ohne aktive Dienste
                                 und „Secure Kernel läuft“. Der VMware-Modus schaltet diesen Schutz ab. Beim nächsten Start fragt die Firmware ggf. nach einer
                                 Bestätigung (z. B. F3) – diese bestätigen. Hilft das nicht, zusätzlich das Hyper-V-Feature im Reiter „Schalter“ deaktivieren.
+                                <LineBreak /><LineBreak />
+                                Wichtig: Beim Ab- und beim Wiedereinschalten dieses Schutzes müssen Windows-Hello-PIN, Fingerabdruck und Gesichtserkennung
+                                neu eingerichtet werden. Für die erste Anmeldung danach wird das Kontokennwort (Microsoft- bzw. lokales Konto) benötigt.
                             </TextBlock>
 
                             <TextBlock Text="UEFI-Sperre" FontWeight="SemiBold" FontSize="14" Margin="0,14,0,4" />

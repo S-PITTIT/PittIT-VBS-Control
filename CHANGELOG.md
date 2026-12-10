@@ -13,6 +13,8 @@ Alle nennenswerten Änderungen an PittIT VBS Control.
 - Diagnose „Hypervisor läuft trotz ausgeschalteter Einstellungen“ statt dauerhaft „Neustart erforderlich“
 - Anzeige des Secure Kernels (KeyGuard) und von MDM-/Intune-Richtlinien unter `PolicyManager\current\device\DeviceGuard`
 - Hinweis auf Firmware-Bestätigung (z. B. F3) und auf das installierte Hyper-V-Feature
+- Warnung in allen Bestätigungsdialogen, wenn sich der Windows-Hello-Schutz ändert: PIN, Fingerabdruck und Gesicht
+  müssen danach neu eingerichtet werden, Kontokennwort bereithalten
 
 ## [0.2.0] – 2026-12-09
 

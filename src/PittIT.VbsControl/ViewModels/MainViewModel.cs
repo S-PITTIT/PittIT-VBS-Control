@@ -332,6 +332,10 @@ public sealed class MainViewModel : ObservableObject
 
     #region Ändern
 
+    private const string HelloWarning =
+        "\n⚠ Windows Hello (PIN, Fingerabdruck, Gesichtserkennung) muss nach dem Neustart neu eingerichtet werden.\n" +
+        "   Halte das Kennwort deines Kontos (Microsoft- bzw. lokales Konto) für die erste Anmeldung bereit.\n";
+
     private async Task VmwareModeAsync()
     {
         if (_snapshot is null) return;
@@ -343,6 +347,7 @@ public sealed class MainViewModel : ObservableObject
                       ? "• Hinweis: Das Hyper-V-Feature bleibt installiert. Läuft der Hypervisor danach weiter, im Reiter „Schalter“ die Features mit deaktivieren.\n" : "") +
                   (plan.Features.Count > 0 ? "• Windows-Features deaktivieren: " + string.Join(", ", plan.Features.Keys) + "\n" : "") +
                   (_settings.OverwritePolicies && _snapshot.PolicyPresent ? "• Vorhandene Richtlinienwerte werden überschrieben\n" : "") +
+                  (_snapshot.IsConfiguredOn(Defs.Hello) ? HelloWarning : "") +
                   "\nVorher wird automatisch eine Sicherung angelegt. Danach ist ein Neustart nötig.\n" +
                   "Erscheint beim Neustart eine Firmware-Abfrage zum Abschalten von VBS/Credential Guard (z. B. „F3 drücken“), diese bestätigen.\n" +
                   "Hinweis: Hyper-V-VMs, WSL 2, Docker Desktop und die Windows-Sandbox laufen dann nicht mehr.";
@@ -359,7 +364,8 @@ public sealed class MainViewModel : ObservableObject
         if (backup is not null)
         {
             var r = MessageBox.Show(
-                $"Hyper-V-Modus: Den Zustand vor dem letzten VMware-Modus wiederherstellen?\n\nSicherung vom {backup.Created:dd.MM.yyyy HH:mm}.\n\n" +
+                $"Hyper-V-Modus: Den Zustand vor dem letzten VMware-Modus wiederherstellen?\n\nSicherung vom {backup.Created:dd.MM.yyyy HH:mm}.\n" +
+                (HelloChangedBy(backup) ? HelloWarning : "") + "\n" +
                 "Ja = diese Sicherung wiederherstellen\nNein = Standard (Hypervisor Auto, VBS + Speicherintegrität an)",
                 "Hyper-V-Modus", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (r == MessageBoxResult.Cancel) return;
@@ -382,7 +388,9 @@ public sealed class MainViewModel : ObservableObject
 
         var lines = ComponentToggles.Concat(FeatureToggles).Where(t => t.Changed)
             .Select(t => $"• {t.Title} → {(t.DesiredOn ? "an" : "aus")}");
-        if (MessageBox.Show("Folgende Änderungen anwenden?\n\n" + string.Join("\n", lines) +
+        var helloChanged = ComponentToggles.Any(t => t.Key == Defs.Hello && t.Changed);
+        if (MessageBox.Show("Folgende Änderungen anwenden?\n\n" + string.Join("\n", lines) + "\n" +
+                            (helloChanged ? HelloWarning : "") +
                             "\n\nVorher wird eine Sicherung angelegt. Danach ist ein Neustart nötig.",
                 "Änderungen anwenden", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         await ApplyAsync(plan);
@@ -406,6 +414,15 @@ public sealed class MainViewModel : ObservableObject
         if (error is not null)
             MessageBox.Show(error, "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
         AskReboot();
+    }
+
+    /// <summary>Würde die Sicherung den Windows-Hello-VBS-Schutz umschalten?</summary>
+    private bool HelloChangedBy(BackupFile b)
+    {
+        if (_snapshot is null) return false;
+        var v = b.Registry.FirstOrDefault(r => r.Name == "Enabled" && r.Path.EndsWith(@"\WindowsHello", StringComparison.OrdinalIgnoreCase));
+        var wasOn = v is { Exists: true, Number: 1 };
+        return wasOn != _snapshot.IsConfiguredOn(Defs.Hello);
     }
 
     private void AskReboot()
@@ -444,7 +461,8 @@ public sealed class MainViewModel : ObservableObject
     private async Task RestoreAsync(BackupFile b, bool confirm)
     {
         if (_snapshot is null) return;
-        if (confirm && MessageBox.Show($"Sicherung vom {b.Created:dd.MM.yyyy HH:mm:ss} ({b.Reason}) wiederherstellen?\n\n" +
+        if (confirm && MessageBox.Show($"Sicherung vom {b.Created:dd.MM.yyyy HH:mm:ss} ({b.Reason}) wiederherstellen?\n" +
+                                       (HelloChangedBy(b) ? HelloWarning : "") + "\n" +
                                        "Der aktuelle Zustand wird vorher ebenfalls gesichert.",
                 "Wiederherstellen", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 
