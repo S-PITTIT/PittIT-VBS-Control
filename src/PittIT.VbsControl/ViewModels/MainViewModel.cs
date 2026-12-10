@@ -184,6 +184,14 @@ public sealed class MainViewModel : ObservableObject
             BannerTitle = "Aktuell frei – aber nach dem nächsten Neustart ist der Hypervisor wieder aktiv";
             BannerText = "VBS oder der Hypervisor-Start wurden (vermutlich durch ein Update) wieder eingeschaltet. „VMware-Modus anwenden“ behebt das.";
         }
+        else if (s.HypervisorDespiteConfig)
+        {
+            BannerHealth = Health.Bad;
+            BannerTitle = "Hypervisor läuft trotz ausgeschalteter Einstellungen";
+            BannerText = s.FeatureEnabled("Microsoft-Hyper-V-All")
+                ? "Alle bekannten Schalter stehen auf aus. Mögliche Ursachen: das installierte Hyper-V-Feature (im Reiter „Schalter“ deaktivieren) oder eine UEFI-Sperre – Details in der Übersicht."
+                : "Alle bekannten Schalter stehen auf aus. Mögliche Ursachen: UEFI-Sperre oder eine neue Windows-Funktion – Details in der Übersicht und unter „Hilfe & Info“.";
+        }
         else if (s.VmwareReadyAfterReboot || s.RebootPendingOwn)
         {
             BannerHealth = Health.Warning;
@@ -241,6 +249,20 @@ public sealed class MainViewModel : ObservableObject
             Checks.Add(new("Gruppenrichtlinie / MDM", "Werte vorhanden", "keine",
                 Health.Warning,
                 "Unter HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeviceGuard sind Werte gesetzt. Domänen-GPOs/Intune überschreiben lokale Änderungen beim nächsten Abgleich."));
+
+        if (s.MdmValues.Count > 0)
+            Checks.Add(new("MDM-/Intune-Richtlinie", string.Join(", ", s.MdmValues), "keine", Health.Warning,
+                "Werte unter PolicyManager\\current\\device\\DeviceGuard werden von MDM/Intune gesetzt und bei jedem Abgleich erneuert – lokal nicht dauerhaft änderbar."));
+
+        if (s.SecureKernelRunning == true)
+            Checks.Add(new("Secure Kernel (KeyGuard)", "läuft", "läuft nicht", Health.Bad,
+                "Der isolierte Secure Kernel ist aktiv – ein sicheres Zeichen, dass VBS den Hypervisor startet."));
+
+        if (s.HypervisorDespiteConfig)
+            Checks.Add(new("Diagnose", "Hypervisor läuft trotz Konfiguration", "–", Health.Bad,
+                "Startet der Hypervisor nach einem Neustart trotz „hypervisorlaunchtype Off“ und ausgeschalteter Schalter, " +
+                "liegt die Einstellung meist in einer UEFI-Variablen (Sperre). Beim Neustart nach dem Abschalten erscheint dann eine Firmware-Abfrage " +
+                "(z. B. „F3“) – diese muss bestätigt werden. Ist das Hyper-V-Feature installiert, dieses ebenfalls deaktivieren."));
 
         if (s.UefiLockSuspected)
             Checks.Add(new("UEFI-Sperre", "Hinweis auf Sperre", "keine", Health.Bad,
@@ -310,16 +332,24 @@ public sealed class MainViewModel : ObservableObject
 
     #region Ändern
 
+    private const string HelloWarning =
+        "\n⚠ Windows Hello (PIN, Fingerabdruck, Gesichtserkennung) muss nach dem Neustart neu eingerichtet werden.\n" +
+        "   Halte das Kennwort deines Kontos (Microsoft- bzw. lokales Konto) für die erste Anmeldung bereit.\n";
+
     private async Task VmwareModeAsync()
     {
         if (_snapshot is null) return;
         var plan = ApplyPlan.VmwareMode(_settings, _snapshot);
         var msg = "VMware-Modus anwenden?\n\n" +
                   "• Hypervisor-Start (BCD) → Off\n" +
-                  "• VBS, Speicherintegrität (HVCI), Credential Guard, System Guard, Hello ESS, Kernel-Stapelschutz → aus\n" +
+                  "• VBS, Speicherintegrität (HVCI), Credential Guard, System Guard, Hello ESS, Kernel-Stapelschutz, Windows-Hello-VBS-Schutz → aus\n" +
+                  (!_settings.VmwareModeDisablesFeatures && _snapshot.FeatureEnabled("Microsoft-Hyper-V-All")
+                      ? "• Hinweis: Das Hyper-V-Feature bleibt installiert. Läuft der Hypervisor danach weiter, im Reiter „Schalter“ die Features mit deaktivieren.\n" : "") +
                   (plan.Features.Count > 0 ? "• Windows-Features deaktivieren: " + string.Join(", ", plan.Features.Keys) + "\n" : "") +
                   (_settings.OverwritePolicies && _snapshot.PolicyPresent ? "• Vorhandene Richtlinienwerte werden überschrieben\n" : "") +
+                  (_snapshot.IsConfiguredOn(Defs.Hello) ? HelloWarning : "") +
                   "\nVorher wird automatisch eine Sicherung angelegt. Danach ist ein Neustart nötig.\n" +
+                  "Erscheint beim Neustart eine Firmware-Abfrage zum Abschalten von VBS/Credential Guard (z. B. „F3 drücken“), diese bestätigen.\n" +
                   "Hinweis: Hyper-V-VMs, WSL 2, Docker Desktop und die Windows-Sandbox laufen dann nicht mehr.";
         if (MessageBox.Show(msg, "VMware-Modus", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 
@@ -334,7 +364,8 @@ public sealed class MainViewModel : ObservableObject
         if (backup is not null)
         {
             var r = MessageBox.Show(
-                $"Hyper-V-Modus: Den Zustand vor dem letzten VMware-Modus wiederherstellen?\n\nSicherung vom {backup.Created:dd.MM.yyyy HH:mm}.\n\n" +
+                $"Hyper-V-Modus: Den Zustand vor dem letzten VMware-Modus wiederherstellen?\n\nSicherung vom {backup.Created:dd.MM.yyyy HH:mm}.\n" +
+                (HelloChangedBy(backup) ? HelloWarning : "") + "\n" +
                 "Ja = diese Sicherung wiederherstellen\nNein = Standard (Hypervisor Auto, VBS + Speicherintegrität an)",
                 "Hyper-V-Modus", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (r == MessageBoxResult.Cancel) return;
@@ -357,7 +388,9 @@ public sealed class MainViewModel : ObservableObject
 
         var lines = ComponentToggles.Concat(FeatureToggles).Where(t => t.Changed)
             .Select(t => $"• {t.Title} → {(t.DesiredOn ? "an" : "aus")}");
-        if (MessageBox.Show("Folgende Änderungen anwenden?\n\n" + string.Join("\n", lines) +
+        var helloChanged = ComponentToggles.Any(t => t.Key == Defs.Hello && t.Changed);
+        if (MessageBox.Show("Folgende Änderungen anwenden?\n\n" + string.Join("\n", lines) + "\n" +
+                            (helloChanged ? HelloWarning : "") +
                             "\n\nVorher wird eine Sicherung angelegt. Danach ist ein Neustart nötig.",
                 "Änderungen anwenden", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         await ApplyAsync(plan);
@@ -381,6 +414,15 @@ public sealed class MainViewModel : ObservableObject
         if (error is not null)
             MessageBox.Show(error, "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning);
         AskReboot();
+    }
+
+    /// <summary>Würde die Sicherung den Windows-Hello-VBS-Schutz umschalten?</summary>
+    private bool HelloChangedBy(BackupFile b)
+    {
+        if (_snapshot is null) return false;
+        var v = b.Registry.FirstOrDefault(r => r.Name == "Enabled" && r.Path.EndsWith(@"\WindowsHello", StringComparison.OrdinalIgnoreCase));
+        var wasOn = v is { Exists: true, Number: 1 };
+        return wasOn != _snapshot.IsConfiguredOn(Defs.Hello);
     }
 
     private void AskReboot()
@@ -419,7 +461,8 @@ public sealed class MainViewModel : ObservableObject
     private async Task RestoreAsync(BackupFile b, bool confirm)
     {
         if (_snapshot is null) return;
-        if (confirm && MessageBox.Show($"Sicherung vom {b.Created:dd.MM.yyyy HH:mm:ss} ({b.Reason}) wiederherstellen?\n\n" +
+        if (confirm && MessageBox.Show($"Sicherung vom {b.Created:dd.MM.yyyy HH:mm:ss} ({b.Reason}) wiederherstellen?\n" +
+                                       (HelloChangedBy(b) ? HelloWarning : "") + "\n" +
                                        "Der aktuelle Zustand wird vorher ebenfalls gesichert.",
                 "Wiederherstellen", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 

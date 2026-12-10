@@ -42,7 +42,8 @@ public static class Log
         var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {level} {msg}";
         lock (Gate)
         {
-            try { File.AppendAllText(Path.Combine(AppPaths.Logs, $"{DateTime.Now:yyyy-MM}.log"), line + Environment.NewLine); }
+            // UTF-8 mit BOM, damit auch Windows PowerShell 5 und der Editor Umlaute korrekt anzeigen
+            try { File.AppendAllText(Path.Combine(AppPaths.Logs, $"{DateTime.Now:yyyy-MM}.log"), line + Environment.NewLine, new UTF8Encoding(true)); }
             catch { /* Protokoll darf nie die App stoppen */ }
         }
         LineWritten?.Invoke(line);

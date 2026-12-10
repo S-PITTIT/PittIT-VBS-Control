@@ -32,6 +32,8 @@ public static class Defs
     public const string SystemGuard = "systemguard";
     public const string Biometrics = "biometrics";
     public const string Kss = "kss";
+    public const string Hello = "hello";
+    public const string PM = @"SOFTWARE\Microsoft\PolicyManager\current\device\DeviceGuard";
 
     public static readonly ComponentDef[] Components =
     [
@@ -49,6 +51,8 @@ public static class Defs
             "Sichert biometrische Daten per VBS ab. Nach dem Abschalten ggf. Windows Hello neu einrichten.", true),
         new(Kss, "Kernelmodus-Stapelschutz (Hardware-enforced Stack Protection)",
             "Windows-11-Funktion der Kernisolierung, setzt HVCI/VBS voraus.", true),
+        new(Hello, "Windows-Hello-Schutz per VBS (Scenarios\\WindowsHello)",
+            "Ab Windows 11 24H2 startet Windows hierüber den Hypervisor samt Secure Kernel – auch wenn VBS, HVCI und der Hypervisor-Start aus sind. Beim nächsten Start fragt die Firmware ggf. nach einer Bestätigung (F3 bzw. Taste laut Anzeige). PIN/Gesichtserkennung danach ggf. neu einrichten.", true),
     ];
 
     public static readonly RegSpec[] Registry =
@@ -62,6 +66,7 @@ public static class Defs
         new(SystemGuard, SC + @"\SystemGuard", "Enabled", 1, 0, OnlyIfExists: true),
         new(Biometrics, SC + @"\SecureBiometrics", "Enabled", 1, 0, OnlyIfExists: true),
         new(Kss, SC + @"\KernelShadowStacks", "Enabled", 1, 0, OnlyIfExists: true),
+        new(Hello, SC + @"\WindowsHello", "Enabled", 1, 0, OnlyIfExists: true),
 
         // Gruppenrichtlinien / MDM – werden nur beim Abschalten überschrieben (wenn vorhanden und gewünscht)
         new(Vbs, POL, "EnableVirtualizationBasedSecurity", null, 0, OnlyIfExists: true, IsPolicy: true),
